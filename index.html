@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jogo da Velha</title>
+
+<style>
+
+body{
+font-family:Arial;
+background:#222;
+color:white;
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+flex-direction:column;
+text-align:center;
+}
+
+button{
+padding:12px 20px;
+margin:8px;
+font-size:18px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+background:#00aaff;
+color:white;
+}
+
+#board{
+display:grid;
+grid-template-columns:repeat(3,100px);
+gap:5px;
+margin-top:20px;
+}
+
+.cell{
+width:100px;
+height:100px;
+background:#333;
+display:flex;
+justify-content:center;
+align-items:center;
+font-size:40px;
+cursor:pointer;
+border-radius:8px;
+}
+
+.cell:hover{
+background:#444;
+}
+
+.hidden{
+display:none;
+}
+
+</style>
+</head>
+<body>
+
+<h1>Jogo da Velha</h1>
+
+<div id="menu">
+
+<button onclick="startPVP()">2 Jogadores</button>
+
+<button onclick="showAI()">Jogar com IA</button>
+
+</div>
+
+<div id="aiMenu" class="hidden">
+
+<h2>Escolha o nível</h2>
+
+<button onclick="startAI('easy')">Fácil</button>
+
+<button onclick="startAI('medium')">Médio</button>
+
+<button onclick="startAI('hard')">Difícil</button>
+
+<button onclick="backMenu()">Voltar</button>
+
+</div>
+
+<div id="game" class="hidden">
+
+<div id="status"></div>
+
+<div id="board"></div>
+
+<button onclick="restartGame()">Reiniciar</button>
+
+<button onclick="backMenu()">Menu</button>
+
+</div>
+
+<script>
+
+const boardElement=document.getElementById("board")
+const statusText=document.getElementById("status")
+
+let board=["","","","","","","","",""]
+let currentPlayer="X"
+let gameActive=true
+let aiMode=false
+let aiLevel="easy"
+
+const winPatterns=[
+[0,1,2],[3,4,5],[6,7,8],
+[0,3,6],[1,4,7],[2,5,8],
+[0,4,8],[2,4,6]
+]
+
+function playSound(){
+let audio=new Audio("https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c8a73467.mp3")
+audio.play()
+}
+
+function createBoard(){
+
+boardElement.innerHTML=""
+
+for(let i=0;i<9;i++){
+
+let cell=document.createElement("div")
+cell.classList.add("cell")
+cell.dataset.index=i
+cell.addEventListener("click",handleMove)
+
+boardElement.appendChild(cell)
+
+}
+
+}
+
+function handleMove(e){
+
+let index=e.target.dataset.index
+
+if(board[index]!=="" || !gameActive)return
+
+makeMove(index,currentPlayer)
+
+if(checkWinner(currentPlayer)){
+statusText.textContent="Jogador "+currentPlayer+" venceu!"
+gameActive=false
+return
+}
+
+if(board.every(c=>c!=="")){
+statusText.textContent="Empate!"
+gameActive=false
+return
+}
+
+currentPlayer=currentPlayer==="X"?"O":"X"
+
+statusText.textContent="Vez de "+currentPlayer
+
+if(aiMode && currentPlayer==="O" && gameActive){
+
+setTimeout(aiMove,400)
+
+}
+
+}
+
+function makeMove(index,player){
+
+board[index]=player
+boardElement.children[index].textContent=player
+playSound()
+
+}
+
+function aiMove(){
+
+let move
+
+if(aiLevel==="easy"){
+
+let empty=board.map((v,i)=>v===""?i:null).filter(v=>v!==null)
+move=empty[Math.floor(Math.random()*empty.length)]
+
+}
+
+else if(aiLevel==="medium"){
+
+if(Math.random()<0.5){
+let empty=board.map((v,i)=>v===""?i:null).filter(v=>v!==null)
+move=empty[Math.floor(Math.random()*empty.length)]
+}else{
+move=bestMove()
+}
+
+}
+
+else{
+
+move=bestMove()
+
+}
+
+makeMove(move,"O")
+
+if(checkWinner("O")){
+statusText.textContent="IA venceu!"
+gameActive=false
+return
+}
+
+if(board.every(c=>c!=="")){
+statusText.textContent="Empate!"
+gameActive=false
+return
+}
+
+currentPlayer="X"
+statusText.textContent="Vez de X"
+
+}
+
+function bestMove(){
+
+let bestScore=-Infinity
+let move
+
+for(let i=0;i<9;i++){
+
+if(board[i]===""){
+
+board[i]="O"
+
+let score=minimax(board,0,false)
+
+board[i]=""
+
+if(score>bestScore){
+bestScore=score
+move=i
+}
+
+}
+
+}
+
+return move
+
+}
+
+function minimax(board,depth,isMax){
+
+if(checkWinner("O"))return 1
+if(checkWinner("X"))return -1
+if(board.every(c=>c!==""))return 0
+
+if(isMax){
+
+let best=-Infinity
+
+for(let i=0;i<9;i++){
+
+if(board[i]===""){
+
+board[i]="O"
+best=Math.max(best,minimax(board,depth+1,false))
+board[i]=""
+
+}
+
+}
+
+return best
+
+}else{
+
+let best=Infinity
+
+for(let i=0;i<9;i++){
+
+if(board[i]===""){
+
+board[i]="X"
+best=Math.min(best,minimax(board,depth+1,true))
+board[i]=""
+
+}
+
+}
+
+return best
+
+}
+
+}
+
+function checkWinner(player){
+
+return winPatterns.some(pattern=>{
+
+return pattern.every(i=>board[i]===player)
+
+})
+
+}
+
+function restartGame(){
+
+board=["","","","","","","","",""]
+gameActive=true
+currentPlayer="X"
+statusText.textContent="Vez de X"
+
+Array.from(boardElement.children).forEach(c=>c.textContent="")
+
+}
+
+function startPVP(){
+
+aiMode=false
+document.getElementById("menu").classList.add("hidden")
+document.getElementById("game").classList.remove("hidden")
+
+restartGame()
+createBoard()
+
+}
+
+function showAI(){
+
+document.getElementById("menu").classList.add("hidden")
+document.getElementById("aiMenu").classList.remove("hidden")
+
+}
+
+function startAI(level){
+
+aiMode=true
+aiLevel=level
+
+document.getElementById("aiMenu").classList.add("hidden")
+document.getElementById("game").classList.remove("hidden")
+
+restartGame()
+createBoard()
+
+}
+
+function backMenu(){
+
+document.getElementById("menu").classList.remove("hidden")
+document.getElementById("aiMenu").classList.add("hidden")
+document.getElementById("game").classList.add("hidden")
+
+}
+
+</script>
+
+</body>
+</html>
